@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+// Talking Calendar: showing and playing the holiday celebrations.
+
+bool g_party_auto = true;   // a setting: come by themselves, or only when chosen
+sound g_party_sound;
+Party@ g_party_now = null;
+timer g_party_timer;
+int g_party_year = 0;       // the year shown on New Year's Day
+int g_party_step = 0;       // New Year's Day: 0 fireworks, 1 the year, 2 the voice
+const int YEAR_BURSTS_MS = 8700;   // when the year goes up
+const int YEAR_VOICE_MS = 12300;   // when the voice says it
+sound g_year_sound;
+sound g_year_voice;
+dictionary g_party_pictures;
+
+graphics_texture@ party_picture(Party@ p) {
+	string f = p.picture_file();
+	if (f.empty() || @g_screen.win == null) return null;
+	graphics_texture@ t = null;
+	if (g_party_pictures.get(f, @t)) return t;
+	graphic@ g = load_png(f);
+	graphics_renderer@ r = g_screen.win.renderer;
+	if (@g != null && @r != null) @t = r.create_texture(g);
+	g_party_pictures.set(f, @t);
+	return t;
+}
+
+void party_start(Party@ p, int year) {
+	party_stop();
+	@g_party_now = p;
+	g_party_year = year;
+	g_party_step = 0;
+	g_party_timer.restart();
+	if (g_party_sound.load(p.sound_file())) g_party_sound.play();
+}
+
+void party_stop() {
+	if (@g_party_now == null) return;
+	g_party_sound.close();
+	g_year_sound.close();
+	g_year_voice.close();
+	@g_party_now = null;
+}
+
+// True while a celebration is on. It ends with its sound.
+bool party_on() {
+	if (@g_party_now == null) return false;
+	if (g_party_now.id == "new_years_day") {
+		int t = g_party_timer.elapsed;
+		if (g_party_step == 0 && t >= YEAR_BURSTS_MS) {
+			g_party_step = 1;
+			if (g_year_sound.load("sounds/party_year.wav")) g_year_sound.play();
+		} else if (g_party_step == 1 && t >= YEAR_VOICE_MS) {
+			g_party_step = 2;
+			string f = year_voice_file(g_party_year);
+			if (f.empty()) say("Happy New Year! " + g_party_year + "!", true);
+			else if (g_year_voice.load(f)) g_year_voice.play();
+		}
+		// The year stays in the sky a moment after the voice.
+		if (t > YEAR_VOICE_MS + 2500 && !g_year_voice.playing) party_stop();
+		return @g_party_now != null;
+	}
+	if (g_party_timer.elapsed > 300 && !g_party_sound.playing) party_stop();
+	return @g_party_now != null;
+}
+
+// A number from 0 to 1 that is always the same for the same two numbers.
+float party_chance(int a, int b) {
+	float v = sin(float(a) * 12.9898 + float(b) * 78.233) * 43758.5453;
+	return v - floor(v);
+}
+
+uint[] party_colors = {0xFF5252, 0xFFD740, 0x69F0AE, 0x40C4FF, 0xE040FB, 0xFFFFFF, 0xFFAB40};
+
+void party_dot(float x, float y, float r, uint c, float light = 1.0) {
+	g_screen.win.draw_circle(x, y, r, int(float((c >> 16) & 0xFF) * light), int(float((c >> 8) & 0xFF) * light), int(float(c & 0xFF) * light), true);
+}
+
+// The year in fireworks. Each number opens from its middle, one after the
+// other, just when its rocket bursts, and then keeps glowing.
+void draw_year(float x, float y, float w, float h, float t) {
+	string digits = "" + g_party_year;
+	float cell = w * 0.84 / (float(digits.length()) * 6.0 - 1.0);
+	float left = x + w * 0.08;
+	float top = y + (h - 52 - cell * 7.0) * 0.5;
+	for (uint i = 0; i < digits.length(); i++) {
+		float age = t - float(YEAR_BURSTS_MS) / 1000.0 - 0.5 - float(i) * 0.6;
+		float mx = left + (float(i) * 6.0 + 2.5) * cell;
+		float my = top + 3.5 * cell;
+		if (age < 0) {
+			if (age > -0.5) party_dot(mx, my - age * 2.0 * (y + h - my), cell * 0.16, 0xFFE0A0);
+			continue;
+		}
+		float open = 1.0 - pow(2.718, -age * 5.0);
+		float light = age < 0.5 ? 0.3 + age * 1.4 : 1.0;
+		uint c = party_colors[i % 4];
+		string[]@ rows = number_dots[parse_int(digits.substr(i, 1))].split(" ");
+		for (int r = 0; r < 7; r++) {
+			for (int k = 0; k < 5; k++) {
+				if (rows[r].substr(k, 1) != "1") continue;
+				float gx = left + (float(i) * 6.0 + float(k) + 0.5) * cell;
+				float gy = top + (float(r) + 0.5) * cell;
+				float px = mx + (gx - mx) * open;
+				float py = my + (gy - my) * open;
+				float glow = light * (0.88 + 0.12 * sin(t * 2.0 + float(r * 5 + k)));
+				party_dot(px, py, cell * 0.44, c, glow * 0.45);
+				party_dot(px, py, cell * 0.28, c, glow);
+				party_dot(px, py, cell * 0.12, 0xFFFFFF, glow);
+			}
+		}
+	}
+}
+
+// The celebration picture, in any part of the window. Nothing flashes: the
+// fireworks open and fade slowly, so they are safe for people who are
+// sensitive to flashing lights.
+void draw_party(Party@ p, float x, float y, float w, float h) {
+	if (!g_screen.ready) return;
+	float t = float(g_party_timer.elapsed) / 1000.0;
+	graphics_texture@ pic = party_picture(p);
+	if (@pic == null) {
+		for (int i = 0; i < 12; i++) g_screen.rect(x, y + h * float(i) / 12.0, w, h / 12.0 + 1, 0x050818 + uint(i) * 0x020206);
+		for (int i = 0; i < 40; i++) party_dot(x + party_chance(i, 1) * w, y + party_chance(i, 2) * h * 0.8, 1, 0xB0B0C8);
+	} else g_screen.win.renderer.render_texture(pic, 0, 0, 960, 630, x, y, w, h);
+	float u = h / 420.0;
+	if (p.bits == "fireworks") {
+		for (int i = 0; i < 14; i++) {
+			float start = float(i) * 0.6 + party_chance(i, 3) * 0.4;
+			float age = t - start;
+			float bx = x + w * (0.15 + 0.7 * party_chance(i, 4));
+			float by = y + h * (0.2 + 0.35 * party_chance(i, 5));
+			uint c = party_colors[i % party_colors.length()];
+			if (age > -0.9 && age < 0) {
+				party_dot(bx, by - age * h * 0.6, 3 * u, 0xFFE0A0);
+			} else if (age >= 0 && age < 2.4) {
+				float r = h * 0.27 * (1.0 - pow(2.718, -age * 2.2));
+				float light = age < 0.3 ? 0.4 + age * 2.0 : 1.0 - (age - 0.3) / 2.1;
+				for (int ring = 1; ring <= 3; ring++) {
+					for (int k = 0; k < 18; k++) {
+						float a = 6.28318 * (float(k) + 0.33 * float(ring)) / 18.0;
+						float rr = r * float(ring) / 3.0;
+						party_dot(bx + cos(a) * rr, by + sin(a) * rr + age * age * 14 * u, (ring == 3 ? 4.0 : 3.0) * u, ring == 2 ? 0xFFF3C4 : c, light);
+					}
+				}
+			}
+		}
+		if (p.id == "new_years_day" && t * 1000.0 >= float(YEAR_BURSTS_MS)) draw_year(x, y, w, h, t);
+	} else {
+		for (int i = 0; i < 26; i++) {
+			float speed = 0.10 + 0.12 * party_chance(i, 6);
+			float way = party_chance(i, 7) + t * speed;
+			way -= floor(way);
+			bool up = p.bits == "hearts";
+			float px = x + w * (0.03 + 0.94 * party_chance(i, 8)) + sin(t * 1.6 + float(i)) * 9 * u;
+			float py = y + h * (0.03 + 0.94 * (up ? 1.0 - way : way));
+			float s = (4.0 + 5.0 * party_chance(i, 9)) * u;
+			uint c = party_colors[i % party_colors.length()];
+			if (p.bits == "hearts") {
+				c = i % 2 == 0 ? 0xE91E63 : 0xFF5C8D;
+				s *= 1.5;
+				party_dot(px - s * 0.5, py, s * 0.56, c);
+				party_dot(px + s * 0.5, py, s * 0.56, c);
+				for (int k = 0; k <= 14; k++) {   // the point of the heart
+					float half = s * 1.02 * (1.0 - float(k) / 14.0);
+					float ly = py + s * (0.12 + 1.15 * float(k) / 14.0);
+					g_screen.rect(px - half, ly, half * 2, s * 0.1 + 1, c);
+				}
+			} else if (p.bits == "snow") party_dot(px, py, s * 0.5, 0xFFFFFF);
+			else if (p.bits == "coins") party_dot(px, py, s * 0.8, 0xFFC107);
+			else if (p.bits == "petals") party_dot(px, py, s * 0.6, i % 2 == 0 ? 0xF8BBD0 : 0xFFF59D);
+			else if (p.bits == "leaves") g_screen.rect(px, py, s * 1.3, s * 0.9, i % 2 == 0 ? 0xD84315 : 0xF9A825);
+			else if (p.bits == "bats") {
+				if (i < 7) {
+					float flap = sin(t * 9 + float(i)) * s * 0.8;
+					party_dot(px, py, s * 0.6, 0x000000);
+					g_screen.win.draw_line(px, py, px - s * 2, py - flap, 0, 0, 0);
+					g_screen.win.draw_line(px, py, px + s * 2, py - flap, 0, 0, 0);
+				}
+			} else g_screen.rect(px, py, s, s * 0.6, c);
+		}
+	}
+	int tw = g_screen.text_width(p.shown, g_screen.font_big);
+	g_screen.rect(x + (w - float(tw)) / 2.0 - 14, y + h - 52, float(tw) + 28, 46, 0x1C1622);
+	g_screen.text(p.shown, x + (w - float(tw)) / 2.0, y + h - 48, 0xFFF3C4, g_screen.font_big);
+}
+
+bool party_skip_key() {
+	float cx, cy;
+	return back_pressed() || key_pressed(KEY_RETURN) || key_pressed(KEY_NUMPAD_ENTER) || key_pressed(KEY_SPACE) || key_pressed(KEY_UP)
+		|| key_pressed(KEY_DOWN) || key_pressed(KEY_LEFT) || key_pressed(KEY_RIGHT) || g_screen.take_click(cx, cy);
+}
+
+// One celebration, filling the window. The screen reader says what is coming,
+// and then the sound plays. Any key goes on. Returns false if it was skipped.
+bool celebrate(Party@ p, int year, int lead_ms, bool interrupt) {
+	say(party_hello(p, year), interrupt);
+	clear_keys();
+	timer lead;
+	bool started = false;
+	bool whole = true;
+	@g_party_now = p;
+	g_party_year = year;
+	g_party_timer.restart();
+	while (true) {
+		wait(5);
+		touch_monitor();
+		touch_release_simulated_keys();
+		if (!started && lead.elapsed >= lead_ms) {
+			started = true;
+			party_start(p, year);
+		}
+		if (started && !party_on()) break;
+		if (party_skip_key()) {
+			whole = false;
+			break;
+		}
+		g_screen.read_size();
+		g_screen.win.clear(28, 22, 34);
+		draw_party(p, 0, 0, float(g_screen.width), float(g_screen.height));
+		g_screen.win.present();
+	}
+	party_stop();
+	clear_keys();
+	return whole;
+}
+
+// How long the screen reader needs for some words, about.
+int speech_ms(const string&in words) {
+	return 700 + int(words.length()) * 62;
+}
+
+// Everything there is to celebrate on one day. Skipping skips all of it.
+void celebrate_day(int dn, const string&in before = "") {
+	Party@[] ps = parties_on(dn);
+	for (uint i = 0; i < ps.length(); i++) {
+		bool first = i == 0;
+		if (!celebrate(ps[i], dn_year(dn), speech_ms((first ? before : "") + party_hello(ps[i], dn_year(dn))), !(first && !before.empty()))) break;
+	}
+}
+
+string celebrate_words(Party@ p) {
+	Holiday@ h = holiday_by_id(p.id);
+	return "Celebrate " + h.name;
+}

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+// Talking Calendar: the holiday celebrations. Fireworks, a leprechaun, the
+// Easter Bunny, Santa Claus and others, each with a sound and a picture.
+// They come when you open the program on the holiday, when you stop on the
+// holiday in the calendar, and when you choose Celebrate.
+
+class Party {
+	string id;      // the holiday
+	string hello;   // said by the screen reader first, so everyone knows what is there
+	string shown;   // the words in the picture
+	string bits;    // what flies through the picture
+	Party() {}
+	Party(const string&in i, const string&in h, const string&in s, const string&in b) {
+		id = i; hello = h; shown = s; bits = b;
+	}
+	string sound_file() { return "sounds/party_" + id + ".wav"; }
+	string picture_file() { return bits == "fireworks" ? "" : "pictures/" + id + ".png"; }
+}
+
+Party@[] g_parties = {
+	Party("new_years_day", "Happy New Year! Here come the fireworks.", "Happy New Year!", "fireworks"),
+	Party("valentines", "Happy Valentine's Day! Hearts float by, and Cupid draws his bow.", "Happy Valentine's Day!", "hearts"),
+	Party("st_patricks", "Here comes a leprechaun.", "Happy St. Patrick's Day!", "coins"),
+	Party("april_fools", "Here comes a jokester.", "April Fools!", "confetti"),
+	Party("easter", "Here comes the Easter Bunny.", "Happy Easter!", "petals"),
+	Party("mothers_day", "Here is a mom.", "Happy Mother's Day!", "hearts"),
+	Party("fathers_day", "Here is a dad.", "Happy Father's Day!", "hearts"),
+	Party("independence_day", "Happy Fourth of July! Here come the fireworks.", "Happy Fourth of July!", "fireworks"),
+	Party("halloween", "Here come a ghost, a vampire, a witch and a monster.", "Happy Halloween!", "bats"),
+	Party("thanksgiving", "Here come the turkeys.", "Happy Thanksgiving!", "leaves"),
+	Party("christmas", "Here comes Santa Claus.", "Merry Christmas!", "snow")
+};
+
+Party@ party_by_id(const string&in id) {
+	for (uint i = 0; i < g_parties.length(); i++) {
+		if (g_parties[i].id == id) return g_parties[i];
+	}
+	return null;
+}
+
+// New Year's Day ends with the year in fireworks, and a voice that says it.
+// The voice knows these years; for others the screen reader says the year.
+const int YEAR_VOICE_FIRST = 2026;
+const int YEAR_VOICE_LAST = 2050;
+
+string year_voice_file(int year) {
+	if (year < YEAR_VOICE_FIRST || year > YEAR_VOICE_LAST) return "";
+	return "sounds/party_year_" + year + ".wav";
+}
+
+// What the screen reader says first.
+string party_hello(Party@ p, int year) {
+	if (p.id != "new_years_day") return p.hello;
+	return "Happy New Year! Here come the fireworks, and the year " + year + ".";
+}
+
+// The numbers as dots, 5 wide and 7 high.
+string[] number_dots = {
+	"01110 10001 10001 10001 10001 10001 01110", "00100 01100 00100 00100 00100 00100 01110",
+	"01110 10001 00001 00010 00100 01000 11111", "11111 00010 00100 00010 00001 10001 01110",
+	"00010 00110 01010 10010 11111 00010 00010", "11111 10000 11110 00001 00001 10001 01110",
+	"00110 01000 10000 11110 10001 10001 01110", "11111 00001 00010 00100 01000 01000 01000",
+	"01110 10001 10001 01110 10001 10001 01110", "01110 10001 10001 01111 00001 00010 01100"
+};
+
+// The celebrations on one day. Easter can be on April Fools' Day, so there
+// can be two.
+Party@[] parties_on(int dn) {
+	Party@[] found;
+	Holiday@[] hs = holidays_on(dn);
+	for (uint i = 0; i < hs.length(); i++) {
+		Party@ p = party_by_id(hs[i].id);
+		if (@p != null) found.insert_last(p);
+	}
+	return found;
+}

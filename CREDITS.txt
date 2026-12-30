@@ -1,0 +1,30 @@
+Talking Calendar: who made the holiday pictures, voices and recordings
+=====================================================================
+
+All the holiday characters and their pictures and sounds were put together
+for Talking Calendar. These parts came from other people, who share them freely.
+
+VOICES
+The characters speak with Piper (https://github.com/OHF-Voice/piper1-gpl) and its
+voice en_US-libritts_r-medium, made from the LibriTTS-R recordings,
+CC BY 4.0 (https://www.openslr.org/141/). The voices were made higher, deeper
+or stranger to fit each character.
+
+RECORDINGS
+Fireworks on New Year's Day: "Fireworks end of act applause.ogg" by stephan,
+  public domain.
+  https://commons.wikimedia.org/wiki/File:Fireworks_end_of_act_applause.ogg
+Fireworks on the Fourth of July: "Fireworks nijmegen 2009.ogg" by lezer,
+  public domain.
+  https://commons.wikimedia.org/wiki/File:Fireworks_nijmegen_2009.ogg
+Turkey: "Turkey - Gobble 3 - 96kHz.wav" by JarredGibb (Freesound), CC0.
+  https://freesound.org/people/JarredGibb/sounds/233125/
+Wolf on Halloween: "Wolf howls.ogg", maker unknown, public domain.
+  https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg
+All other sounds were made from scratch by the scripts in tools.
+
+PICTURES
+Made from pictures in Noto Emoji by Google (https://github.com/googlefonts/noto-emoji),
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They were put
+together into scenes; the leprechaun's hat and beard color and the jokester's
+hat were added.

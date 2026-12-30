@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Checks reading Google Calendar files and merging them into reminders.
 // Run: nvgt tests/test_google.nvgt
 #include "../src/dates.nvgt"
@@ -82,7 +84,8 @@ void main() {
 	for (uint i = 0; i < g_book.items.length(); i++) {
 		if (g_book.items[i].text != "Walk") continue;
 		int w = weekday_of(g_book.items[i].start_dn);
-		if (w != 1 && w != 3 && w != 5) walk_ok = false;
+		// The event starts today, and its first day counts even on a weekend.
+		if (w != 1 && w != 3 && w != 5 && g_book.items[i].start_dn != t) walk_ok = false;
 	}
 	check(walk_ok, "walks only on Mon Wed Fri");
 	check(count_text("Pills") == 3, "count 3: " + count_text("Pills"));

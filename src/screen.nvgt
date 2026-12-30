@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar pictures, mouse and computer touch screens.
 // Everything is spoken too; the pictures are for people who can see.
 // Menus can be clicked or tapped, and the calendar shows a month.
@@ -253,6 +255,10 @@ class Screen {
 		for (uint i = 0; i < ls.length() && y < float(height) - 30; i++) {
 			text(ls[i], 20, y, 0xFFE082);
 			y += 28;
+		}
+		if (party_on()) {
+			float ph = float(height) * 0.56;
+			draw_party(g_party_now, (float(width) - ph * 1.52) / 2.0, 80, ph * 1.52, ph);
 		}
 		win.present();
 	}

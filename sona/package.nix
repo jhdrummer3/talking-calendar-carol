@@ -12,7 +12,7 @@
 , libpulseaudio, alsa-lib, pipewire, speechd-minimal, udev, libdecor }:
 
 let
-  version = "1.0.0";
+  version = "1.3.0";
   libs = [ dbus.lib libarchive.lib libx11 libxext libxcursor libxi libxrandr
     libxfixes libxscrnsaver libxrender libxinerama libxkbcommon wayland libGL
     libpulseaudio alsa-lib pipewire speechd-minimal udev.out libdecor ];
@@ -21,7 +21,7 @@ in stdenv.mkDerivation {
   inherit version;
   src = if bundle != null then bundle else fetchurl {
     url = "https://github.com/sona-groop/talking-calendar/releases/download/v${version}/TalkingCalendar-Linux.tar.gz";
-    hash = "sha256-cpybgg4TYPv0MOco/6/i+IpMj709RQPnuTreaKa4GjE=";
+    hash = "sha256-tfFJ0xEnlN2PjlZTWHUuBhwyYyvUORs9yCeiLjHLhho=";
   };
   sourceRoot = ".";
   nativeBuildInputs = [ makeWrapper ];
@@ -32,7 +32,7 @@ in stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/share/talking-calendar $out/bin $out/share/applications
-    cp -r TalkingCalendar sounds fonts README.txt $out/share/talking-calendar/
+    cp -r TalkingCalendar sounds fonts pictures README.txt CREDITS.txt $out/share/talking-calendar/
     chmod +x $out/share/talking-calendar/TalkingCalendar
     makeWrapper $out/share/talking-calendar/TalkingCalendar $out/bin/talking-calendar \
       --chdir $out/share/talking-calendar \

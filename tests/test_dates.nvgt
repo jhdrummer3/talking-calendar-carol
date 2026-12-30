@@ -1,5 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Checks the date math, holidays and reminders. Run: nvgt tests/test_dates.nvgt
 #include "../src/dates.nvgt"
+#include "../src/celebrations.nvgt"
 #include "../src/reminders.nvgt"
 int fails = 0;
 int checks = 0;
@@ -30,6 +33,38 @@ void main() {
 	check(h.id == "christmas_eve" && when == day_number(2026, 12, 24), "next holiday after Dec 21");
 	check(holidays_on(day_number(2026, 12, 25))[0].id == "christmas", "Christmas on Dec 25");
 	check(time_text(0) == "12 AM" && time_text(13 * 60 + 5) == "1:05 PM", "times");
+	// Celebrations
+	string[] days = {"new_years_day 2027 1 1", "valentines 2027 2 14", "st_patricks 2027 3 17", "easter 2027 3 28", "april_fools 2027 4 1", "mothers_day 2027 5 9",
+		"fathers_day 2027 6 20", "independence_day 2027 7 4", "halloween 2027 10 31", "thanksgiving 2027 11 25", "christmas 2027 12 25"};
+	check(days.length() == g_parties.length(), "eleven celebrations");
+	for (uint i = 0; i < days.length(); i++) {
+		string[]@ f = days[i].split(" ");
+		Party@[] ps = parties_on(day_number(parse_int(f[1]), parse_int(f[2]), parse_int(f[3])));
+		check(ps.length() == 1 && ps[0].id == f[0], "celebration on " + days[i]);
+		if (ps.length() == 1) {
+			check(file_exists("../" + ps[0].sound_file()) || file_exists(ps[0].sound_file()), "sound for " + f[0]);
+			check(ps[0].picture_file().empty() || file_exists("../" + ps[0].picture_file()) || file_exists(ps[0].picture_file()), "picture for " + f[0]);
+			check(@holiday_by_id(f[0]) != null, "holiday " + f[0]);
+		}
+	}
+	int all = 0;
+	for (int i = 0; i < 365; i++) all += parties_on(day_number(2027, 1, 1) + i).length();
+	bool voices = true;
+	for (int i = YEAR_VOICE_FIRST; i <= YEAR_VOICE_LAST; i++) {
+		if (!file_exists("../" + year_voice_file(i)) && !file_exists(year_voice_file(i))) voices = false;
+	}
+	check(voices, "a voice for every year from 2026 to 2050");
+	check(year_voice_file(2051).empty() && year_voice_file(2025).empty(), "other years are said by the screen reader");
+	check(party_hello(party_by_id("new_years_day"), 2027).find("2027") > 0 && party_hello(party_by_id("easter"), 2027) == party_by_id("easter").hello, "the year is told on New Year's Day");
+	bool dots = number_dots.length() == 10;
+	for (uint i = 0; i < number_dots.length(); i++) {
+		string[]@ rows = number_dots[i].split(" ");
+		if (rows.length() != 7) dots = false;
+		for (uint k = 0; k < rows.length(); k++) if (rows[k].length() != 5) dots = false;
+	}
+	check(dots, "ten numbers of 5 by 7 dots");
+	check(all == 11, "eleven days in 2027, no others");
+	check(parties_on(day_number(2029, 4, 1)).length() == 2, "Easter and April Fools' Day together in 2029");
 	// Reminders
 	Reminder r;
 	r.start_dn = day_number(2027, 1, 31); r.repeat = REPEAT_MONTHLY; r.minutes = 8 * 60;
@@ -53,6 +88,14 @@ void main() {
 	Reminder r3; r3.start_dn = day_number(2027, 3, 1); r3.minutes = -1; r3.early = 1440; r3.text = "Party";
 	b.items.insert_last(r3);
 	check(@b.due_now(abs_minutes(day_number(2027, 2, 28), 9 * 60), occ) is r3, "1 day early across the month");
+	// An event that only shows on the calendar
+	Reminder q; q.start_dn = today_dn(); q.minutes = now_minutes(); q.text = "Picnic"; q.last_rung = NEVER_RINGS;
+	ReminderBook quiet; quiet.items.insert_last(q);
+	Reminder q2;
+	check(@quiet.due_now(abs_now(), occ) == null && quiet.on_day(today_dn()).length() == 1, "shows on its day but does not ring");
+	check(q2.from_line(q.to_line()) && q2.quiet() && q.describe().find("does not ring") > 0, "stays quiet when saved and loaded");
+	quiet.ring_afresh(q);
+	check(!q.quiet() && @quiet.due_now(abs_now() + 1, occ) == null, "turned on, but not for a time already past");
 	println(checks + " checks, " + fails + " failed");
 	exit(fails == 0 ? 0 : 1);
 }
